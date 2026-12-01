@@ -12,7 +12,7 @@ photos after the event. (The app itself is in Spanish.)
 flowchart LR
     subgraph sources["Sources (every 3 h)"]
         luma["Luma<br/>api2.luma.com"]
-        meetup["Meetup<br/>GraphQL gql2"]
+        meetup["Meetup<br/>public group pages"]
         eb["Eventbrite<br/>__SERVER_DATA__ + destination API<br/>(via a Vercel proxy)"]
     end
     sources --> run["pipeline/run.py<br/>classify · dedupe"]
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | `sources.py` | **The list of sources.** To follow a new Meetup group or Luma calendar, add one line here. |
 | `scrapers/luma.py` | Uses luma.com's internal (public, paginated) API. Searches by category around Madrid and reads community calendars. |
-| `scrapers/meetup.py` | Uses meetup.com's GraphQL endpoint: keyword searches plus about 60 Madrid tech groups. |
+| `scrapers/meetup.py` | Reads the public pages of about 75 Madrid groups, then the page of each upcoming event. |
 | `scrapers/eventbrite.py` | Reads the search result pages, then asks for ticket availability of each event. |
 | `pipeline/classify.py` | Rule-based classifier: is it tech, what kind of event (meetup, conference, hackathon, networking, workshop, talk), its topics and language. |
 | `pipeline/run.py` | Glues everything together: dedupes across platforms, collapses recurring series, upserts into Supabase. |
@@ -40,6 +40,11 @@ that is what people see on the site: `open`, `few_left`, `waitlist`, `sold_out`,
 - Luma: `registration_availability`, `ticket_info.is_sold_out`, `spots_remaining` and `waitlist_status`.
 - Meetup: `maxTickets` versus attendees, number of people on the waitlist, and `rsvpsClosed`.
 - Eventbrite: `ticket_availability.is_sold_out`, `has_available_tickets` and `waitlist_available`.
+
+**Meetup.** Since late November 2026 its GraphQL API (`gql2`) rejects requests without a login, and
+its `robots.txt` does not allow bots on the search pages. New groups are therefore not discovered
+automatically: add them to `MEETUP_GROUPS` (everything they publish gets in) or to
+`MEETUP_OTHER_GROUPS` (filtered by the classifier, in-person only).
 
 **Eventbrite and GitHub Actions.** Eventbrite blocks GitHub's IP addresses (HTTP 405). The scraper
 therefore asks `web/app/api/eventbrite-proxy`, which downloads the pages from Vercel. The route

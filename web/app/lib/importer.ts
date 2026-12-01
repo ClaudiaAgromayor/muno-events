@@ -115,45 +115,62 @@ async function fromLuma(url: URL): Promise<ImportedEvent> {
 }
 
 // ---------------- Meetup ----------------
+// La API de Meetup (gql2) exige sesión: se leen los datos que trae la página pública.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function meetupState(path: string): Promise<Record<string, any>> {
+  const html = await (await get(`https://www.meetup.com${path}`)).text();
+  const json = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  return (json && JSON.parse(json).props?.pageProps?.__APOLLO_STATE__) || {};
+}
+
 async function fromMeetup(url: URL): Promise<ImportedEvent> {
-  const id = url.pathname.match(/events\/(\d+)/)?.[1];
+  const [, group, id] = url.pathname.match(/([^/]+)\/events\/(\d+)/) ?? [];
   if (!id) throw new Error("No encuentro el número de evento en el link de Meetup");
-  const query = `query($id: ID!){ event(id:$id){ id title description dateTime endTime eventUrl eventType maxTickets status
-    going{totalCount} rsvpSettings{rsvpsClosed} feeSettings{amount} featuredEventPhoto{highResUrl}
-    venue{name address city lat lon} group{name} } }`;
-  const r = await get("https://www.meetup.com/gql2", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables: { id } }),
-  });
-  const n = (await r.json()).data?.event;
+  const state = await meetupState(`/${group}/events/${id}/`);
+  const n = state[`Event:${id}`];
   if (!n) throw new Error("Meetup no devolvió el evento");
+  // Si las inscripciones están cerradas solo lo dice la lista de eventos del grupo
+  const listed = (await meetupState(`/${group}/events/`).catch(() => null))?.[`Event:${id}`];
+  const ref = (v: any) => (v?.__ref ? state[v.__ref] : v);
+  const rsvps = (status: string): number | null =>
+    (Object.entries(n).find(([k]) => k.startsWith("rsvps(") && k.includes(status))?.[1] as any)?.totalCount ?? null;
+  const venue = ref(n.venue);
+  const isOnline = n.eventType === "ONLINE";
   const capacity = n.maxTickets || null;
-  const going = n.going?.totalCount ?? null;
-  const closed = !!n.rsvpSettings?.rsvpsClosed;
+  const going = rsvps("YES");
+  const closed = !!listed?.rsvpSettings?.rsvpsClosed;
+  const waiting = rsvps("WAITLIST") ?? 0;
+  const spots = spotsStatus({ capacity, going, closed, waitlist: !closed });
   return {
-    id: `meetup:${n.id}`,
+    id: `meetup:${id}`,
     platform: "meetup",
     url: n.eventUrl,
     title: n.title,
     description: n.description ?? null,
-    image_url: n.featuredEventPhoto?.highResUrl ?? null,
-    organizer: n.group?.name ?? null,
+    image_url: ref(n.featuredEventPhoto)?.highResUrl ?? null,
+    organizer: ref(n.group)?.name ?? null,
     start_at: n.dateTime,
     end_at: n.endTime ?? null,
-    is_online: n.eventType === "ONLINE",
-    venue_name: n.venue?.name ?? null,
-    address: n.venue?.address || null,
-    lat: n.venue?.lat ?? null,
-    lng: n.venue?.lon ?? null,
-    is_free: !n.feeSettings?.amount,
-    price_min: n.feeSettings?.amount ?? null,
-    status: n.status === "CANCELLED" ? "cancelled" : spotsStatus({ capacity, going, closed, waitlist: !closed }),
+    is_online: isOnline,
+    // En los eventos online Meetup rellena un lugar y unas coordenadas ficticios
+    venue_name: isOnline ? null : (venue?.name ?? null),
+    address: isOnline ? null : venue?.address || null,
+    lat: isOnline ? null : (venue?.lat ?? null),
+    lng: isOnline ? null : (venue?.lon ?? null),
+    is_free: !ref(n.feeSettings)?.amount,
+    price_min: ref(n.feeSettings)?.amount ?? null,
+    status:
+      n.status === "CANCELLED"
+        ? "cancelled"
+        : waiting > 0 && (spots === "open" || spots === "few_left")
+          ? "waitlist"
+          : spots,
     going_count: going,
     capacity,
     kind: guessKind(`${n.title} ${n.description ?? ""}`),
   };
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------------- Eventbrite ----------------
 async function fromEventbrite(url: URL): Promise<ImportedEvent> {

@@ -30,12 +30,6 @@ LUMA_CALENDARS = [
 ]
 
 # --- Meetup -------------------------------------------------------------------------
-MEETUP_KEYWORDS = [
-    "AI", "inteligencia artificial", "machine learning", "LLM", "data science",
-    "python", "javascript", "devops", "cloud", "kubernetes", "startups",
-    "hackathon", "blockchain", "ciberseguridad", "developers", "product management",
-]
-
 # urlname de grupos de Meetup (meetup.com/<urlname>/) de tech en Madrid.
 MEETUP_GROUPS = [
     # IA / ML / datos
@@ -58,6 +52,21 @@ MEETUP_GROUPS = [
     "thoughtworks-madrid", "celonis-tech-meetups-madrid", "le-wagon-madrid-coding-bootcamp",
     # web3
     "ethereum-spain", "lfdt-madrid",
+]
+
+# Otros grupos que han publicado algún evento tech en Madrid. No son de confianza: cada
+# evento pasa por el clasificador y solo entran los presenciales.
+MEETUP_OTHER_GROUPS = [
+    "ai-builders-founders-claude-lovers-madrid-afterwork",
+    "alcala-de-henares-wordpress-meetup-group",
+    "aws-sbg-at-charles-iii-univ-of-madrid-colmenarejo-campus",
+    "cloudflare-user-group-espana-ia-cyber", "everything-everywhere-all-with-kdb-q",
+    "fintech-builder", "fuckup-nights-madrid",
+    "hack-the-box-meetups-for-universities-fdist-ucm",
+    "intersystems-developers-spain", "madrid-ai-builders", "Madrid-Amazon-Web-Services-Meetup",
+    "madrid-dbt-meetup", "meetup-de-innoit-consulting-en-madrid", "meetup-group-ffiltyls",
+    "owasp-madrid", "startup-oasis", "sysarmy-madrid",
+    "tech-startups-in-the-pub-relaxed-networking", "uxpa-espana", "vmwareexitlab",
 ]
 
 # --- Eventbrite ---------------------------------------------------------------------
